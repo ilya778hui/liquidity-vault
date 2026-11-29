@@ -27,3 +27,13 @@ pub struct Withdrawn {
     pub total_assets: u64,
     pub total_shares: u64,
 }
+
+#[event]
+pub struct Swapped {
+    pub vault: Pubkey,
+    pub input_mint: Pubkey,
+    pub output_mint: Pubkey,
+    pub amount_in: u64,
+    pub amount_out: u64,
+    pub min_amount_out: u64,
+}

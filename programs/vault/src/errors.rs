@@ -22,4 +22,8 @@ pub enum VaultError {
     InsufficientLiquidity,
     #[msg("Переполнение при вычислении")]
     MathOverflow,
+    #[msg("Не задан минимум на выходе (min_amount_out = 0) — swap без защиты от slippage запрещён")]
+    SlippageNotSet,
+    #[msg("Получено меньше минимума — превышен slippage")]
+    SlippageExceeded,
 }

@@ -3,6 +3,7 @@
 //!  • неделя 8  — каркас: VaultConfig, share-mint, хранилище, UserPosition
 //!  • неделя 9  — deposit: asset → vault, mint shares
 //!  • неделя 10 — withdraw: burn shares, vault → user через CPI с подписью PDA
+//!  • неделя 12 — swap_via_raydium: обмен токенов vault через Raydium CLMM с min_amount_out
 
 use anchor_lang::prelude::*;
 
@@ -11,6 +12,7 @@ pub mod errors;
 pub mod events;
 pub mod instructions;
 pub mod math;
+pub mod raydium;
 pub mod state;
 
 use instructions::*;
@@ -49,5 +51,15 @@ pub mod vault {
     /// Неделя 10: сжечь `shares` и получить свои asset-токены обратно.
     pub fn withdraw(ctx: Context<Withdraw>, shares: u64) -> Result<()> {
         withdraw_handler(ctx, shares)
+    }
+
+    /// Неделя 12: обменять токены vault через Raydium CLMM.
+    /// `min_amount_out` — минимум на выходе (защита от slippage), должен быть > 0.
+    pub fn swap_via_raydium<'info>(
+        ctx: Context<'info, SwapViaRaydium<'info>>,
+        amount_in: u64,
+        min_amount_out: u64,
+    ) -> Result<()> {
+        swap_via_raydium_handler(ctx, amount_in, min_amount_out)
     }
 }

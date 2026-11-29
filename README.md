@@ -8,7 +8,9 @@ DeFi-vault на Solana (Anchor 1.2): принимает токены польз�
 | 8 | каркас: `VaultConfig`, share-mint, хранилище, PDA пользователя |
 | 9 | **deposit** — пользователь вносит asset-токены и получает share-токены |
 | 10 | **withdraw** — shares сжигаются, vault возвращает токены через Token program с подписью PDA |
-| 11–13 | Raydium CLMM: пул, swap, позиции *(в работе)* |
+| 11 | свои тестовые токены **tILYA / tUSD** и CLMM-пул Raydium в devnet (`scripts/week11.ts`) |
+| 12 | **swap_via_raydium** — обмен токенов vault через Raydium CLMM с `min_amount_out` (slippage) |
+| 13 | позиции в CLMM *(в работе)* |
 
 ## Аккаунты
 
@@ -40,17 +42,54 @@ withdraw: assets = shares × (total_assets + 1) / (total_shares + 1)
 2. `transfer_checked` из хранилища пользователю — хранилищем владеет PDA, поэтому программа
    подписывает вызов Token program через `CpiContext::new_with_signer` с seeds `["authority", vault, bump]`.
 
+## Неделя 11 — токены и пул Raydium в devnet
+
+Скрипт `scripts/week11.ts` (Raydium SDK v2, CLMM devnet `DRayAUgENGQBKVaX8owNhgzkEDyoHTGVEGHVJT1E9pfH`):
+
+```bash
+npx tsx scripts/week11.ts tokens      # 2 SPL-токена tILYA и tUSD, по 1 000 000 себе
+npx tsx scripts/week11.ts pool        # CLMM-пул tILYA/tUSD, цена 1:1, комиссия 0.05%, tickSpacing 10
+npx tsx scripts/week11.ts liquidity   # позиция ±10% от цены (10 000 tILYA + ~10 000 tUSD), NFT позиции
+npx tsx scripts/week11.ts swap 100 A 1   # 100 tILYA → tUSD, slippage 1%
+npx tsx scripts/week11.ts info        # цена, тик, ликвидность, в диапазоне ли позиция
+```
+
+Все адреса — в `devnet.json`. Пул: [`EohT2j2LtVAD87eZ8rqEGUXsKX8Z897F1e77SBrBWmJ2`](https://explorer.solana.com/address/EohT2j2LtVAD87eZ8rqEGUXsKX8Z897F1e77SBrBWmJ2?cluster=devnet).
+
+## Неделя 12 — swap из vault через Raydium (CPI + slippage)
+
+`swap_via_raydium(amount_in, min_amount_out)` — только админ, только если vault не на паузе.
+
+1. Программа сама собирает инструкцию Raydium `swap_v2` (дискриминатор `sha256("global:swap_v2")[..8]` + Borsh-аргументы,
+   см. `src/raydium.rs`) — без подключения тяжёлого крейта Raydium.
+2. Токены vault принадлежат PDA `vault_authority`, поэтому вызов подписывается через `invoke_signed`.
+3. Защита от slippage двойная: `min_amount_out` уходит в Raydium как `other_amount_threshold`,
+   а после CPI программа перечитывает свой баланс и проверяет, сколько реально пришло (`SlippageExceeded`).
+   `min_amount_out = 0` запрещён (`SlippageNotSet`) — иначе swap беззащитен перед sandwich-атакой.
+4. Tick arrays и bitmap extension передаются в `remaining_accounts` — их подбирает клиент через SDK.
+
+Учёт: `total_assets` меняется только при deposit/withdraw. Если стратегия потеряла на комиссиях,
+вывод ограничен реальным балансом хранилища (`InsufficientLiquidity`) — это видно в тестах.
+
+**Тестирование без затрат SOL:** локальный валидатор с копией Raydium и нашего пула из devnet:
+
+```bash
+solana-test-validator --reset $(npx tsx scripts/localnet.ts)   # отдельный терминал
+anchor test --skip-local-validator
+```
+
 ## Тесты
 
 ```text
 5 unit-тестов (Rust)       — математика долей, round-trip, защита от inflation-атаки
-11 интеграционных (TS)     — init, депозиты 1:1, лимит, пауза, вывод, чужая позиция, полный вывод + close
+10 интеграционных (TS)     — init, депозиты 1:1, лимит, пауза, вывод, чужая позиция, полный вывод + close
+6 тестов недели 12 (TS)    — swap через Raydium: slippage, права админа, обмен туда-обратно, ликвидность
 ```
 
 ## Запуск
 
 ```bash
-solana-test-validator --reset            # отдельный терминал
+solana-test-validator --reset $(npx tsx scripts/localnet.ts)   # отдельный терминал (с Raydium)
 npm install
 anchor build
 anchor test --skip-local-validator
