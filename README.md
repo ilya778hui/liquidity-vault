@@ -1,4 +1,4 @@
-# Liquidity Vault — сквозной проект (недели 8–13)
+# Liquidity Vault — сквозной проект (недели 8–14)
 
 DeFi-vault на Solana (Anchor 1.2): принимает токены пользователей, выдаёт share-токены (долю в vault),
 а дальше размещает средства в CLMM-пуле Raydium.
@@ -10,7 +10,7 @@ DeFi-vault на Solana (Anchor 1.2): принимает токены польз�
 | 10 | **withdraw** — shares сжигаются, vault возвращает токены через Token program с подписью PDA |
 | 11 | свои тестовые токены **tILYA / tUSD** и CLMM-пул Raydium в devnet (`scripts/week11.ts`) |
 | 12 | **swap_via_raydium** — обмен токенов vault через Raydium CLMM с `min_amount_out` (slippage) |
-| 13 | позиции в CLMM *(в работе)* |
+| 13 | **LP-позиция vault в CLMM**: открыть в диапазоне, собрать комиссии, закрыть, переставить при выходе цены |
 
 ## Аккаунты
 
@@ -71,6 +71,20 @@ npx tsx scripts/week11.ts info        # цена, тик, ликвидность
 Учёт: `total_assets` меняется только при deposit/withdraw. Если стратегия потеряла на комиссиях,
 вывод ограничен реальным балансом хранилища (`InsufficientLiquidity`) — это видно в тестах.
 
+## Неделя 13 — позиция vault в CLMM-пуле
+
+| Инструкция | Что делает (CPI в Raydium) |
+|---|---|
+| `open_lp_position(tick_lower, tick_upper, …, amount_0_max, amount_1_max, base_flag)` | `open_position_with_token22_nft` — NFT позиции получает `vault_authority`, он же платит аренду; создаётся запись `LpPosition` PDA `["lp", vault, nft_mint]` |
+| `collect_lp_fees()` | `decrease_liquidity_v2(liquidity = 0)` — только комиссии, ликвидность остаётся |
+| `close_lp_position(min_0, min_1, only_if_out_of_range)` | вся ликвидность + комиссии → vault (`decrease_liquidity_v2`), NFT сжигается (`close_position`), запись `LpPosition` удаляется |
+
+**Ребалансировка** = `close_lp_position(…, only_if_out_of_range = true)` + `open_lp_position` вокруг новой цены.
+Флаг проверяется в программе: она сама читает `tick_current` из аккаунта пула Raydium и сравнивает
+с диапазоном позиции `[tick_lower, tick_upper)` — пока цена внутри, закрыть «для ребалансировки» нельзя (`PositionInRange`).
+
+Аккаунты Raydium читаются без их крейта — по смещениям в данных (`src/raydium.rs`): `tick_current`, минты пула, ликвидность позиции.
+
 **Тестирование без затрат SOL:** локальный валидатор с копией Raydium и нашего пула из devnet:
 
 ```bash
@@ -84,6 +98,7 @@ anchor test --skip-local-validator
 5 unit-тестов (Rust)       — математика долей, round-trip, защита от inflation-атаки
 10 интеграционных (TS)     — init, депозиты 1:1, лимит, пауза, вывод, чужая позиция, полный вывод + close
 6 тестов недели 12 (TS)    — swap через Raydium: slippage, права админа, обмен туда-обратно, ликвидность
+7 тестов недели 13 (TS)    — открыть позицию, права, PositionInRange, трейдер двигает цену, комиссии, ребалансировка, закрытие
 ```
 
 ## Запуск

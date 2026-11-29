@@ -32,3 +32,17 @@ pub struct UserPosition {
     pub shares: u64,
     pub bump: u8,
 }
+
+/// Неделя 13: позиция vault в CLMM-пуле Raydium. PDA ["lp", vault, nft_mint].
+/// Сама позиция — это NFT (Token-2022) на счёте vault_authority + PersonalPosition у Raydium;
+/// здесь vault запоминает, какая позиция его и в каком она диапазоне.
+#[account]
+#[derive(InitSpace)]
+pub struct LpPosition {
+    pub vault: Pubkey,
+    pub pool: Pubkey,
+    pub nft_mint: Pubkey,
+    pub tick_lower: i32,
+    pub tick_upper: i32,
+    pub bump: u8,
+}

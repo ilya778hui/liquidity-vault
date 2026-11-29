@@ -2,13 +2,18 @@
 // считаем котировку через SDK и собираем remaining accounts.
 import fs from "fs";
 import path from "path";
-import { Connection, PublicKey } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import BN from "bn.js";
 import {
   DEVNET_PROGRAM_ID,
   getPdaExBitmapAccount,
+  getPdaPersonalPositionAddress,
+  getPdaProtocolPositionAddress,
+  getPdaTickArrayAddress,
   PoolUtils,
   Raydium,
+  TickArrayUtil,
+  TxVersion,
 } from "@raydium-io/raydium-sdk-v2";
 
 export const CLMM = DEVNET_PROGRAM_ID.CLMM_PROGRAM_ID;
@@ -43,8 +48,8 @@ export async function raydiumAvailable(conn: Connection, s: DevnetState | null):
   return !!prog && !!pool;
 }
 
-export async function loadSdk(conn: Connection) {
-  return Raydium.load({ connection: conn, cluster: "devnet", disableFeatureCheck: true, disableLoadToken: true });
+export async function loadSdk(conn: Connection, owner?: Keypair) {
+  return Raydium.load({ connection: conn, owner, cluster: "devnet", disableFeatureCheck: true, disableLoadToken: true });
 }
 
 export async function readPool(raydium: Raydium, poolId: string) {
@@ -80,6 +85,7 @@ export async function quoteSwap(
     isSigner: false,
   }));
   return {
+    sdkRemaining: q.remainingAccounts as PublicKey[],
     expectedOut: q.amountOut.amount.raw as BN,
     minOut: q.minAmountOut.amount.raw as BN,
     remaining,
@@ -94,5 +100,42 @@ export async function quoteSwap(
     },
     poolInfo,
     computePoolInfo,
+  };
+}
+
+/** Сторонний трейдер меняет через пул напрямую (SDK) — так двигаем цену в тестах недели 13. */
+export async function traderSwap(trader: Raydium, poolId: string, inputMint: string, amountIn: BN) {
+  const q = await quoteSwap(trader, poolId, inputMint, amountIn, 5);
+  const { poolInfo, poolKeys, computePoolInfo } = await readPool(trader, poolId);
+  const { execute } = await trader.clmm.swap({
+    poolInfo,
+    poolKeys,
+    inputMint,
+    amountIn,
+    amountOutMin: q.minOut,
+    observationId: computePoolInfo.observationId,
+    ownerInfo: { useSOLBalance: false },
+    remainingAccounts: q.sdkRemaining,
+    txVersion: TxVersion.LEGACY,
+  });
+  const { txId } = await execute({ sendAndConfirm: true });
+  const conn = trader.connection;
+  const bh = await conn.getLatestBlockhash("confirmed");
+  await conn.confirmTransaction({ signature: txId, ...bh }, "confirmed");
+  return q.expectedOut;
+}
+
+/** Все адреса Raydium для позиции с данным NFT и диапазоном. */
+export function positionAddresses(poolId: string, nftMint: PublicKey, tickLower: number, tickUpper: number, tickSpacing: number) {
+  const pool = new PublicKey(poolId);
+  const tickArrayLowerStart = TickArrayUtil.getTickArrayStartIndex(tickLower, tickSpacing);
+  const tickArrayUpperStart = TickArrayUtil.getTickArrayStartIndex(tickUpper, tickSpacing);
+  return {
+    tickArrayLowerStart,
+    tickArrayUpperStart,
+    tickArrayLower: getPdaTickArrayAddress(CLMM, pool, tickArrayLowerStart).publicKey,
+    tickArrayUpper: getPdaTickArrayAddress(CLMM, pool, tickArrayUpperStart).publicKey,
+    protocolPosition: getPdaProtocolPositionAddress(CLMM, pool, tickLower, tickUpper).publicKey,
+    personalPosition: getPdaPersonalPositionAddress(CLMM, nftMint).publicKey,
   };
 }

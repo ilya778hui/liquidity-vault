@@ -4,6 +4,7 @@
 //!  • неделя 9  — deposit: asset → vault, mint shares
 //!  • неделя 10 — withdraw: burn shares, vault → user через CPI с подписью PDA
 //!  • неделя 12 — swap_via_raydium: обмен токенов vault через Raydium CLMM с min_amount_out
+//!  • неделя 13 — LP-позиция в CLMM: открыть, собрать комиссии, закрыть, переставить
 
 use anchor_lang::prelude::*;
 
@@ -61,5 +62,48 @@ pub mod vault {
         min_amount_out: u64,
     ) -> Result<()> {
         swap_via_raydium_handler(ctx, amount_in, min_amount_out)
+    }
+
+    /// Неделя 13: открыть позицию vault в CLMM-пуле в диапазоне [tick_lower, tick_upper).
+    /// liquidity = 0 + base_flag = Some(true) → Raydium сам посчитает ликвидность из amount_0_max.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_lp_position<'info>(
+        ctx: Context<'info, OpenLp<'info>>,
+        tick_lower: i32,
+        tick_upper: i32,
+        tick_array_lower_start: i32,
+        tick_array_upper_start: i32,
+        liquidity: u128,
+        amount_0_max: u64,
+        amount_1_max: u64,
+        base_flag: Option<bool>,
+    ) -> Result<()> {
+        open_lp_position_handler(
+            ctx,
+            tick_lower,
+            tick_upper,
+            tick_array_lower_start,
+            tick_array_upper_start,
+            liquidity,
+            amount_0_max,
+            amount_1_max,
+            base_flag,
+        )
+    }
+
+    /// Неделя 13: собрать комиссии позиции (ликвидность не трогаем).
+    pub fn collect_lp_fees<'info>(ctx: Context<'info, ManageLp<'info>>) -> Result<()> {
+        collect_lp_fees_handler(ctx)
+    }
+
+    /// Неделя 13: закрыть позицию (вся ликвидность + комиссии → vault, NFT сжигается).
+    /// only_if_out_of_range = true — для ребалансировки: закроет, только если цена вышла из диапазона.
+    pub fn close_lp_position<'info>(
+        ctx: Context<'info, ManageLp<'info>>,
+        amount_0_min: u64,
+        amount_1_min: u64,
+        only_if_out_of_range: bool,
+    ) -> Result<()> {
+        close_lp_position_handler(ctx, amount_0_min, amount_1_min, only_if_out_of_range)
     }
 }

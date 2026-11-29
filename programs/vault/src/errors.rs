@@ -26,4 +26,10 @@ pub enum VaultError {
     SlippageNotSet,
     #[msg("Получено меньше минимума — превышен slippage")]
     SlippageExceeded,
+    #[msg("Цена ещё внутри диапазона позиции — переставлять не нужно")]
+    PositionInRange,
+    #[msg("Неверный диапазон тиков")]
+    InvalidTickRange,
+    #[msg("Аккаунт пула Raydium не распознан")]
+    InvalidPoolAccount,
 }

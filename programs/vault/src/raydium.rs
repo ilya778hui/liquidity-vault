@@ -55,3 +55,40 @@ pub fn ix_data<T: AnchorSerialize>(disc: [u8; 8], args: T) -> Result<Vec<u8>> {
     args.serialize(&mut data)?;
     Ok(data)
 }
+
+// ---------- чтение аккаунтов Raydium (без их крейта — по смещениям в данных) ----------
+//
+// PoolState: 8 дискриминатор | bump u8 | amm_config | owner | mint_0 | mint_1 | vault_0 | vault_1 |
+//            observation (7 × 32) | dec_0 u8 | dec_1 u8 | tick_spacing u16 | liquidity u128 |
+//            sqrt_price u128 | tick_current i32 ...
+const POOL_MINT_0: usize = 8 + 1 + 32 * 2;
+const POOL_TICK_CURRENT: usize = 8 + 1 + 32 * 7 + 1 + 1 + 2 + 16 + 16;
+// PersonalPositionState: 8 | bump u8 | nft_mint | pool_id | tick_lower i32 | tick_upper i32 | liquidity u128
+const PERSONAL_LIQUIDITY: usize = 8 + 1 + 32 + 32 + 4 + 4;
+
+fn read<const N: usize>(acc: &AccountInfo, offset: usize) -> Result<[u8; N]> {
+    require_keys_eq!(*acc.owner, CLMM_PROGRAM_ID, crate::errors::VaultError::InvalidPoolAccount);
+    let data = acc.try_borrow_data()?;
+    let bytes = data
+        .get(offset..offset + N)
+        .ok_or(crate::errors::VaultError::InvalidPoolAccount)?;
+    Ok(bytes.try_into().unwrap())
+}
+
+/// Текущий тик пула (где сейчас цена).
+pub fn pool_tick_current(pool: &AccountInfo) -> Result<i32> {
+    Ok(i32::from_le_bytes(read::<4>(pool, POOL_TICK_CURRENT)?))
+}
+
+/// Минты пула (token_0, token_1).
+pub fn pool_mints(pool: &AccountInfo) -> Result<(Pubkey, Pubkey)> {
+    Ok((
+        Pubkey::new_from_array(read::<32>(pool, POOL_MINT_0)?),
+        Pubkey::new_from_array(read::<32>(pool, POOL_MINT_0 + 32)?),
+    ))
+}
+
+/// Ликвидность позиции.
+pub fn position_liquidity(personal_position: &AccountInfo) -> Result<u128> {
+    Ok(u128::from_le_bytes(read::<16>(personal_position, PERSONAL_LIQUIDITY)?))
+}

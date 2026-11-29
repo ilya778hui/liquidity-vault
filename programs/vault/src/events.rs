@@ -37,3 +37,32 @@ pub struct Swapped {
     pub amount_out: u64,
     pub min_amount_out: u64,
 }
+
+#[event]
+pub struct LpOpened {
+    pub vault: Pubkey,
+    pub pool: Pubkey,
+    pub nft_mint: Pubkey,
+    pub tick_lower: i32,
+    pub tick_upper: i32,
+    pub amount_0: u64,
+    pub amount_1: u64,
+}
+
+#[event]
+pub struct LpFeesCollected {
+    pub vault: Pubkey,
+    pub nft_mint: Pubkey,
+    pub fees_0: u64,
+    pub fees_1: u64,
+}
+
+#[event]
+pub struct LpClosed {
+    pub vault: Pubkey,
+    pub nft_mint: Pubkey,
+    pub amount_0: u64,
+    pub amount_1: u64,
+    pub tick_current: i32,
+    pub was_out_of_range: bool,
+}
