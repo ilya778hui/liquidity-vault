@@ -1,0 +1,32 @@
+{
+  "wallet": "7pC4w6M5hMes3mQ2Sp5T4kVip9AvwNrkQZsrHJWdNLox",
+  "tokenA": {
+    "mint": "xZ9jnhd2NYMqT6JaCxyARk94Yy4Pdt3EeReALAaUe3B",
+    "symbol": "tILYA",
+    "decimals": 6
+  },
+  "tokenB": {
+    "mint": "DU9UAuSJgi7he5CeiQtc83WsSVZUnGLWL7ZAZCguGwgD",
+    "symbol": "tUSD",
+    "decimals": 6
+  },
+  "ammConfig": {
+    "id": "FZdkW5jiYsjTnCVqFqPrxrQisQkCYrohd7ArZhoKnM8q",
+    "index": 2,
+    "tickSpacing": 10,
+    "tradeFeeRate": 500
+  },
+  "pool": {
+    "id": "EohT2j2LtVAD87eZ8rqEGUXsKX8Z897F1e77SBrBWmJ2",
+    "mintA": "xZ9jnhd2NYMqT6JaCxyARk94Yy4Pdt3EeReALAaUe3B",
+    "mintB": "DU9UAuSJgi7he5CeiQtc83WsSVZUnGLWL7ZAZCguGwgD",
+    "vaultA": "HPuMqLgrWstQ6BeiJfXJrzfnEZTPqjf2DZrN4mZckACT",
+    "vaultB": "DMGiUP1NV57Bi7gGHCtegeAwhsFLs6HACyG4iCS9XXym",
+    "observation": "GmyjKqwSKoseEeRN2E8WBz3tjwcNiSjDi4z2fgZuYt6s"
+  },
+  "position": {
+    "nftMint": "F5KaDT1imCYDW5eGjfZKL13jDQxTdFzh7yQ6m8AHj672",
+    "tickLower": -1060,
+    "tickUpper": 950
+  }
+}
