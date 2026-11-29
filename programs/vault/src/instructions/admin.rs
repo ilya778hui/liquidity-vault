@@ -27,3 +27,10 @@ pub fn set_deposit_cap_handler(ctx: Context<AdminOnly>, deposit_cap: u64) -> Res
     msg!("deposit_cap = {}", deposit_cap);
     Ok(())
 }
+
+/// Неделя 14: передать права админа (например, с CLI-кошелька на Phantom для веб-интерфейса).
+pub fn set_admin_handler(ctx: Context<AdminOnly>, new_admin: Pubkey) -> Result<()> {
+    ctx.accounts.vault.admin = new_admin;
+    msg!("admin = {}", new_admin);
+    Ok(())
+}

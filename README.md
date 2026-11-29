@@ -11,6 +11,7 @@ DeFi-vault на Solana (Anchor 1.2): принимает токены польз�
 | 11 | свои тестовые токены **tILYA / tUSD** и CLMM-пул Raydium в devnet (`scripts/week11.ts`) |
 | 12 | **swap_via_raydium** — обмен токенов vault через Raydium CLMM с `min_amount_out` (slippage) |
 | 13 | **LP-позиция vault в CLMM**: открыть в диапазоне, собрать комиссии, закрыть, переставить при выходе цены |
+| 14 | **Capstone**: веб-интерфейс `app/` с Phantom, `set_admin`, 26 тестов, этот README |
 
 ## Аккаунты
 
@@ -92,6 +93,19 @@ solana-test-validator --reset $(npx tsx scripts/localnet.ts)   # отдельн�
 anchor test --skip-local-validator
 ```
 
+## Неделя 14 — веб-интерфейс (`app/`)
+
+Vite + React + TypeScript, кошелёк Phantom (режим Localnet), Anchor-клиент и Raydium SDK прямо в браузере.
+
+- **Главный экран** — шкала цены пула: где цена сейчас и где диапазон позиции vault (в диапазоне / вне).
+- **Ваша доля** — баланс, shares и их стоимость; «Внести» и «Вывести» с предпросмотром по той же формуле, что в программе.
+- **Vault** — внесено вкладчиками, выпущено shares, цена доли, свободный остаток, статус паузы.
+- **Стратегия** (только админ) — обмен через Raydium с котировкой, минимумом и влиянием на цену;
+  позиции в пуле: собрать комиссии, переставить (если цена вышла), закрыть; новая позиция ±0,5…5 %; пауза.
+- Ошибки программы показываются её же текстом (`SlippageNotSet`, `PositionInRange`, `InsufficientLiquidity`…).
+
+`set_admin` (неделя 14) — передать права админа: vault создаёт CLI-кошелёк, а управлять из браузера нужно Phantom.
+
 ## Тесты
 
 ```text
@@ -99,14 +113,24 @@ anchor test --skip-local-validator
 10 интеграционных (TS)     — init, депозиты 1:1, лимит, пауза, вывод, чужая позиция, полный вывод + close
 6 тестов недели 12 (TS)    — swap через Raydium: slippage, права админа, обмен туда-обратно, ликвидность
 7 тестов недели 13 (TS)    — открыть позицию, права, PositionInRange, трейдер двигает цену, комиссии, ребалансировка, закрытие
+3 теста недели 14 (TS)     — set_admin: передача прав, старый админ теряет доступ, возврат прав
 ```
 
 ## Запуск
 
 ```bash
-solana-test-validator --reset $(npx tsx scripts/localnet.ts)   # отдельный терминал (с Raydium)
+# терминал 2 — локальная сеть с копией Raydium и пула tILYA/tUSD из devnet
+solana-test-validator --reset $(npx tsx scripts/localnet.ts)
+
+# терминал 1 — программа и тесты
 npm install
 anchor build
-anchor test --skip-local-validator
-cargo test -p vault                      # unit-тесты математики
+anchor test --skip-local-validator        # 26 интеграционных тестов
+cargo test -p vault                      # 5 unit-тестов математики
+
+# веб-интерфейс
+npx tsx scripts/week14-setup.ts <АДРЕС_PHANTOM>   # SOL, токены, админ → Phantom, конфиг для сайта
+cd app && npm install && npm run dev               # http://127.0.0.1:5173
 ```
+
+Phantom: Настройки → Настройки разработчика → Режим Testnet → **Solana Localnet**.

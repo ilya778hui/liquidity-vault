@@ -44,6 +44,11 @@ pub mod vault {
         set_deposit_cap_handler(ctx, deposit_cap)
     }
 
+    /// Неделя 14: передать права админа другому кошельку.
+    pub fn set_admin(ctx: Context<AdminOnly>, new_admin: Pubkey) -> Result<()> {
+        set_admin_handler(ctx, new_admin)
+    }
+
     /// Неделя 9: внести `amount` asset-токенов и получить shares.
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         deposit_handler(ctx, amount)
